@@ -19,9 +19,6 @@ jobs:
       - name: Installera beroenden
         run: npm install
 
-      - name: Generera ikoner
-        run: npx @capacitor/assets generate
-
       - name: Installera Java (Krävs för Android)
         uses: actions/setup-java@v4
         with:
@@ -32,6 +29,9 @@ jobs:
         run: |
           npx cap add android
           npx cap sync android
+
+      - name: Generera ikoner
+        run: npx @capacitor/assets generate
 
       - name: Bygg APK-fil (Debug)
         run: |
