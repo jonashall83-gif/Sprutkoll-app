@@ -19,6 +19,9 @@ jobs:
       - name: Installera beroenden
         run: npm install
 
+      - name: Generera ikoner från icon.png
+        run: npx @capacitor/assets generate --iconPath icon.png --ios --android
+
       - name: Installera Java (Krävs för Android)
         uses: actions/setup-java@v4
         with:
