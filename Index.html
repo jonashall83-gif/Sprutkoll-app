@@ -16,7 +16,6 @@
     }
 
     * { box-sizing: border-box; }
-
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background-color: var(--bg);
@@ -27,11 +26,9 @@
       flex-direction: column;
       align-items: center;
     }
-
     .container { width: 100%; max-width: 480px; }
     h1 { text-align: center; margin-bottom: 4px; font-size: 24px; }
     p.subtitle { text-align: center; color: var(--subtext); margin: 0 0 20px; font-size: 14px; }
-
     .card {
       background: var(--card-bg);
       border-radius: 20px;
@@ -40,7 +37,6 @@
       box-shadow: 0 4px 16px rgba(0,0,0,0.4);
       text-align: center;
     }
-
     .next-leg {
       font-size: 26px;
       font-weight: bold;
@@ -49,10 +45,8 @@
       border-radius: 12px;
       background: #2a2a2a;
     }
-
     .next-leg.right { color: #64b5f6; border: 2px solid #64b5f6; }
     .next-leg.left { color: #81c784; border: 2px solid #81c784; }
-
     button.action-btn, button.secondary-btn {
       color: white;
       border: none;
@@ -64,12 +58,10 @@
       cursor: pointer;
       margin-top: 12px;
     }
-
     button.action-btn { background: var(--accent); }
     button.secondary-btn { background: #343434; border: 1px solid #555; font-size: 14px; }
     button:active { opacity: 0.8; }
     button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #64b5f6; outline-offset: 3px; }
-
     button.reset-btn {
       background: transparent;
       color: #aaa;
@@ -80,13 +72,12 @@
       cursor: pointer;
       margin-top: 12px;
     }
-
     h3 { margin-top: 0; text-align: left; font-size: 18px; }
     .settings-card { text-align: left; }
     .settings-card summary { cursor: pointer; font-weight: bold; font-size: 18px; }
     .settings-card[open] summary { margin-bottom: 18px; }
     .field-label { display: block; font-size: 14px; margin: 16px 0 8px; }
-    select, input[type="time"] {
+    select, input[type="time"], input[type="date"] {
       width: 100%;
       background: #2a2a2a;
       color: var(--text);
@@ -95,7 +86,6 @@
       padding: 12px;
       font: inherit;
     }
-
     .weekday-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
     .weekday-option {
       display: flex;
@@ -110,7 +100,6 @@
     .weekday-option input { accent-color: var(--accent); margin: 0; }
     .help-text, .status-text { color: var(--subtext); font-size: 13px; line-height: 1.45; }
     .status-text { min-height: 18px; margin: 10px 0 0; }
-
     ul.history-list {
       list-style: none;
       padding: 0;
@@ -119,7 +108,6 @@
       overflow-y: auto;
       text-align: left;
     }
-
     ul.history-list li {
       padding: 10px 8px;
       border-bottom: 1px solid #2a2a2a;
@@ -128,7 +116,6 @@
       gap: 12px;
       font-size: 14px;
     }
-
     ul.history-list li:last-child { border-bottom: none; }
     .history-date { color: #aaa; text-align: right; }
   </style>
@@ -148,6 +135,10 @@
     <details class="card settings-card" id="settingsPanel">
       <summary>Inställningar</summary>
       <form id="settingsForm">
+        <label class="field-label" for="startDate">Startdatum för påminnelser</label>
+        <input id="startDate" name="startDate" type="date" required>
+        <p class="help-text">Första påminnelsen blir på den valda dagen eller nästa valda veckodag därefter.</p>
+
         <label class="field-label" for="frequency">Hur ofta?</label>
         <select id="frequency" name="frequency">
           <option value="1">Varje vecka</option>
@@ -183,6 +174,13 @@
     const SETTINGS_KEY = 'injection_settings';
     const HISTORY_KEY = 'injection_history';
 
+    function dateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
     function readJSON(key, fallback) {
       try {
         const value = JSON.parse(localStorage.getItem(key));
@@ -200,20 +198,17 @@
       frequency: 2,
       days: [(today.getDay() + 6) % 7],
       time: '09:00',
-      anchorDate: dateKey(today)
+      startDate: dateKey(today)
     };
     let settings = { ...defaultSettings, ...readJSON(SETTINGS_KEY, {}) };
     if (![1, 2].includes(Number(settings.frequency))) settings.frequency = 2;
     if (!Array.isArray(settings.days)) settings.days = defaultSettings.days;
     settings.days = settings.days.map(Number).filter(day => Number.isInteger(day) && day >= 0 && day <= 6);
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.time)) settings.time = '09:00';
-    if (!settings.anchorDate || !/^\d{4}-\d{2}-\d{2}$/.test(settings.anchorDate)) settings.anchorDate = dateKey(today);
-
-    function dateKey(date) {
-      const year = date.getFullYear();
-      const month = String(date.getMonth() + 1).padStart(2, '0');
-      const day = String(date.getDate()).padStart(2, '0');
-      return `${year}-${month}-${day}`;
+    if (!settings.startDate || !/^\d{4}-\d{2}-\d{2}$/.test(settings.startDate)) {
+      // Migrera tidigare inställningar: deras ankardatum blir startdatum.
+      settings.startDate = settings.anchorDate && /^\d{4}-\d{2}-\d{2}$/.test(settings.anchorDate)
+        ? settings.anchorDate : dateKey(today);
     }
 
     function dateFromKey(key) {
@@ -256,6 +251,7 @@
     }
 
     function populateSettings() {
+      document.getElementById('startDate').value = settings.startDate;
       document.getElementById('frequency').value = String(settings.frequency);
       document.getElementById('reminderTime').value = settings.time;
       renderWeekdays();
@@ -265,13 +261,15 @@
       if (settings.days.length === 0) return null;
       const now = new Date();
       const lastInjection = history.length ? new Date(history[0].dateObj) : null;
-      const anchorWeek = startOfWeek(dateFromKey(settings.anchorDate));
-      const firstDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const startDate = dateFromKey(settings.startDate);
+      const anchorWeek = startOfWeek(startDate);
+      const todayDate = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const firstDate = todayDate > startDate ? todayDate : startDate;
 
-      // Sök framåt efter nästa vald veckodag i en aktiv vecka.
+      // Startdatum sätter rytmen för aktiva veckor; före startdatum skapas inga tillfällen.
       for (let offset = 0; offset <= 800; offset++) {
-        const candidate = new Date(firstDay);
-        candidate.setDate(firstDay.getDate() + offset);
+        const candidate = new Date(firstDate);
+        candidate.setDate(firstDate.getDate() + offset);
         if (!settings.days.includes(candidate.getDay())) continue;
         if (lastInjection && dateKey(candidate) <= dateKey(lastInjection)) continue;
 
@@ -293,9 +291,11 @@
       const dueDate = getNextDueDate();
 
       if (!dueDate) {
-        legDisplay.textContent = 'Välj injektionsdagar';
+        legDisplay.textContent = settings.days.length ? 'Inget planerat tillfälle' : 'Välj injektionsdagar';
         legDisplay.className = 'next-leg';
-        dateDisplay.textContent = 'Öppna inställningarna och välj minst en dag.';
+        dateDisplay.textContent = settings.days.length
+          ? 'Kontrollera startdatum och inställningar.'
+          : 'Öppna inställningarna och välj minst en dag.';
       } else {
         const leg = nextLeg();
         legDisplay.textContent = leg;
@@ -339,8 +339,14 @@
       event.preventDefault();
       const selectedDays = Array.from(document.querySelectorAll('input[name="days"]:checked'))
         .map(input => Number(input.value));
+      const startDate = document.getElementById('startDate').value;
+      const status = document.getElementById('notificationStatus');
+      if (!startDate) {
+        status.textContent = 'Välj ett startdatum.';
+        return;
+      }
       if (selectedDays.length === 0) {
-        document.getElementById('notificationStatus').textContent = 'Välj minst en veckodag.';
+        status.textContent = 'Välj minst en veckodag.';
         return;
       }
 
@@ -348,11 +354,10 @@
         frequency: Number(document.getElementById('frequency').value),
         days: selectedDays,
         time: document.getElementById('reminderTime').value || '09:00',
-        // När schemat ändras börjar varannan-vecka-rytmen från innevarande vecka.
-        anchorDate: dateKey(new Date())
+        startDate
       };
       localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-      document.getElementById('notificationStatus').textContent = 'Inställningarna har sparats.';
+      status.textContent = 'Inställningarna har sparats. Påminnelser börjar enligt det valda startdatumet.';
       updateUI();
       checkReminder();
     }
