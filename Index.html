@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="sv"> 
+<html lang="sv">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#121212">
   <title>Sprutkoll</title>
   <style>
     :root {
@@ -10,7 +11,11 @@
       --card-bg: #1e1e1e;
       --text: #ffffff;
       --subtext: #aaaaaa;
+      --accent: #3a7bd5;
+      --border: #333;
     }
+
+    * { box-sizing: border-box; }
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -23,13 +28,9 @@
       align-items: center;
     }
 
-    .container {
-      width: 100%;
-      max-width: 480px;
-    }
-
+    .container { width: 100%; max-width: 480px; }
     h1 { text-align: center; margin-bottom: 4px; font-size: 24px; }
-    p.subtitle { text-align: center; color: var(--subtext); margin-top: 0; margin-bottom: 20px; font-size: 14px; }
+    p.subtitle { text-align: center; color: var(--subtext); margin: 0 0 20px; font-size: 14px; }
 
     .card {
       background: var(--card-bg);
@@ -52,11 +53,10 @@
     .next-leg.right { color: #64b5f6; border: 2px solid #64b5f6; }
     .next-leg.left { color: #81c784; border: 2px solid #81c784; }
 
-    button.action-btn {
-      background: #3a7bd5;
+    button.action-btn, button.secondary-btn {
       color: white;
       border: none;
-      padding: 16px;
+      padding: 14px 16px;
       font-size: 16px;
       font-weight: bold;
       border-radius: 12px;
@@ -65,11 +65,14 @@
       margin-top: 12px;
     }
 
-    button.action-btn:active { opacity: 0.8; }
-    
+    button.action-btn { background: var(--accent); }
+    button.secondary-btn { background: #343434; border: 1px solid #555; font-size: 14px; }
+    button:active { opacity: 0.8; }
+    button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-visible { outline: 2px solid #64b5f6; outline-offset: 3px; }
+
     button.reset-btn {
       background: transparent;
-      color: #888;
+      color: #aaa;
       border: 1px solid #444;
       padding: 8px 16px;
       font-size: 13px;
@@ -79,6 +82,34 @@
     }
 
     h3 { margin-top: 0; text-align: left; font-size: 18px; }
+    .settings-card { text-align: left; }
+    .settings-card summary { cursor: pointer; font-weight: bold; font-size: 18px; }
+    .settings-card[open] summary { margin-bottom: 18px; }
+    .field-label { display: block; font-size: 14px; margin: 16px 0 8px; }
+    select, input[type="time"] {
+      width: 100%;
+      background: #2a2a2a;
+      color: var(--text);
+      border: 1px solid #555;
+      border-radius: 10px;
+      padding: 12px;
+      font: inherit;
+    }
+
+    .weekday-options { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .weekday-option {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: #2a2a2a;
+      border: 1px solid #444;
+      border-radius: 9px;
+      padding: 9px 7px;
+      font-size: 13px;
+    }
+    .weekday-option input { accent-color: var(--accent); margin: 0; }
+    .help-text, .status-text { color: var(--subtext); font-size: 13px; line-height: 1.45; }
+    .status-text { min-height: 18px; margin: 10px 0 0; }
 
     ul.history-list {
       list-style: none;
@@ -94,104 +125,320 @@
       border-bottom: 1px solid #2a2a2a;
       display: flex;
       justify-content: space-between;
+      gap: 12px;
       font-size: 14px;
     }
 
     ul.history-list li:last-child { border-bottom: none; }
+    .history-date { color: #aaa; text-align: right; }
   </style>
 </head>
 <body>
-
-  <div class="container">
+  <main class="container">
     <h1>Sprutkoll</h1>
     <p class="subtitle">Håll koll på injektionsställe och intervall</p>
 
-    <!-- Huvudkort -->
-    <div class="card">
-      <div style="font-size: 13px; color: var(--subtext);">Nästa tillfälle:</div>
+    <section class="card" aria-label="Nästa spruta">
+      <div style="font-size: 13px; color: var(--subtext);">Nästa injektionsställe:</div>
       <div id="nextLegDisplay" class="next-leg">Laddar...</div>
-      <div id="nextDateDisplay" style="font-size: 13px; color: var(--subtext); margin-bottom: 12px;"></div>
-      
-      <button class="action-btn" onclick="logInjection()">Registrera utförd spruta idag</button>
-    </div>
+      <div id="nextDateDisplay" style="font-size: 14px; color: var(--subtext); margin-bottom: 12px;"></div>
+      <button class="action-btn" type="button" onclick="logInjection()">Registrera utförd spruta idag</button>
+    </section>
 
-    <!-- Historik -->
-    <div class="card">
+    <details class="card settings-card" id="settingsPanel">
+      <summary>Inställningar</summary>
+      <form id="settingsForm">
+        <label class="field-label" for="frequency">Hur ofta?</label>
+        <select id="frequency" name="frequency">
+          <option value="1">Varje vecka</option>
+          <option value="2">Varannan vecka</option>
+        </select>
+
+        <span class="field-label">Vilken/vilka dagar?</span>
+        <div class="weekday-options" id="weekdayOptions" aria-label="Välj injektionsdagar"></div>
+
+        <label class="field-label" for="reminderTime">Påminnelseklockslag</label>
+        <input id="reminderTime" name="reminderTime" type="time" value="09:00">
+        <p class="help-text">Väljer du flera dagar får du ett planerat tillfälle varje vald dag under den valda veckan.</p>
+        <button class="action-btn" type="submit">Spara inställningar</button>
+      </form>
+      <button class="secondary-btn" id="notificationButton" type="button" onclick="enableNotifications()">Aktivera notiser</button>
+      <p class="status-text" id="notificationStatus" role="status" aria-live="polite"></p>
+    </details>
+
+    <section class="card">
       <h3>Historik</h3>
       <ul id="historyList" class="history-list"></ul>
-      <button class="reset-btn" onclick="clearHistory()">Rensa historik</button>
-    </div>
-  </div>
+      <button class="reset-btn" type="button" onclick="clearHistory()">Rensa historik</button>
+    </section>
+  </main>
 
   <script>
-    let history = JSON.parse(localStorage.getItem('injection_history')) || [];
+    const WEEKDAYS = [
+      { value: 1, label: 'Mån' }, { value: 2, label: 'Tis' },
+      { value: 3, label: 'Ons' }, { value: 4, label: 'Tor' },
+      { value: 5, label: 'Fre' }, { value: 6, label: 'Lör' },
+      { value: 0, label: 'Sön' }
+    ];
+    const SETTINGS_KEY = 'injection_settings';
+    const HISTORY_KEY = 'injection_history';
+
+    function readJSON(key, fallback) {
+      try {
+        const value = JSON.parse(localStorage.getItem(key));
+        return value == null ? fallback : value;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
+    let history = readJSON(HISTORY_KEY, []);
+    if (!Array.isArray(history)) history = [];
+
+    const today = new Date();
+    const defaultSettings = {
+      frequency: 2,
+      days: [(today.getDay() + 6) % 7],
+      time: '09:00',
+      anchorDate: dateKey(today)
+    };
+    let settings = { ...defaultSettings, ...readJSON(SETTINGS_KEY, {}) };
+    if (![1, 2].includes(Number(settings.frequency))) settings.frequency = 2;
+    if (!Array.isArray(settings.days)) settings.days = defaultSettings.days;
+    settings.days = settings.days.map(Number).filter(day => Number.isInteger(day) && day >= 0 && day <= 6);
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(settings.time)) settings.time = '09:00';
+    if (!settings.anchorDate || !/^\d{4}-\d{2}-\d{2}$/.test(settings.anchorDate)) settings.anchorDate = dateKey(today);
+
+    function dateKey(date) {
+      const year = date.getFullYear();
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      return `${year}-${month}-${day}`;
+    }
+
+    function dateFromKey(key) {
+      const [year, month, day] = key.split('-').map(Number);
+      return new Date(year, month - 1, day);
+    }
+
+    function startOfWeek(date) {
+      const monday = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+      return monday;
+    }
+
+    function daysBetween(first, second) {
+      const a = Date.UTC(first.getFullYear(), first.getMonth(), first.getDate());
+      const b = Date.UTC(second.getFullYear(), second.getMonth(), second.getDate());
+      return Math.round((b - a) / 86400000);
+    }
+
+    function formatDate(date) {
+      return date.toLocaleDateString('sv-SE', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+      });
+    }
+
+    function renderWeekdays() {
+      const wrapper = document.getElementById('weekdayOptions');
+      wrapper.replaceChildren();
+      WEEKDAYS.forEach(day => {
+        const label = document.createElement('label');
+        label.className = 'weekday-option';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.name = 'days';
+        checkbox.value = String(day.value);
+        checkbox.checked = settings.days.includes(day.value);
+        label.append(checkbox, document.createTextNode(day.label));
+        wrapper.appendChild(label);
+      });
+    }
+
+    function populateSettings() {
+      document.getElementById('frequency').value = String(settings.frequency);
+      document.getElementById('reminderTime').value = settings.time;
+      renderWeekdays();
+    }
+
+    function getNextDueDate() {
+      if (settings.days.length === 0) return null;
+      const now = new Date();
+      const lastInjection = history.length ? new Date(history[0].dateObj) : null;
+      const anchorWeek = startOfWeek(dateFromKey(settings.anchorDate));
+      const firstDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      // Sök framåt efter nästa vald veckodag i en aktiv vecka.
+      for (let offset = 0; offset <= 800; offset++) {
+        const candidate = new Date(firstDay);
+        candidate.setDate(firstDay.getDate() + offset);
+        if (!settings.days.includes(candidate.getDay())) continue;
+        if (lastInjection && dateKey(candidate) <= dateKey(lastInjection)) continue;
+
+        const weekOffset = Math.floor(daysBetween(anchorWeek, startOfWeek(candidate)) / 7);
+        if (weekOffset >= 0 && weekOffset % Number(settings.frequency) === 0) return candidate;
+      }
+      return null;
+    }
+
+    function nextLeg() {
+      if (!history.length) return 'Höger ben';
+      return history[0].leg === 'Höger ben' ? 'Vänster ben' : 'Höger ben';
+    }
 
     function updateUI() {
-      const nextLegDisplay = document.getElementById('nextLegDisplay');
-      const nextDateDisplay = document.getElementById('nextDateDisplay');
-      const historyList = document.getElementById('historyList');
+      const legDisplay = document.getElementById('nextLegDisplay');
+      const dateDisplay = document.getElementById('nextDateDisplay');
+      const list = document.getElementById('historyList');
+      const dueDate = getNextDueDate();
 
-      // Bestäm nästa ben (Växla mellan Höger och Vänster)
-      let nextLeg = 'Höger ben';
-      if (history.length > 0) {
-        const lastLeg = history[0].leg;
-        nextLeg = (lastLeg === 'Höger ben') ? 'Vänster ben' : 'Höger ben';
-      }
-
-      nextLegDisplay.innerText = nextLeg;
-      nextLegDisplay.className = 'next-leg ' + (nextLeg.includes('Höger') ? 'right' : 'left');
-
-      // Beräkna nästa datum (14 dagar från senaste)
-      if (history.length > 0) {
-        let lastDate = new Date(history[0].dateObj);
-        let nextDate = new Date(lastDate.getTime() + (14 * 24 * 60 * 60 * 1000));
-        nextDateDisplay.innerText = 'Beräknat datum: ' + nextDate.toLocaleDateString('sv-SE', { weekday: 'short', month: 'short', day: 'numeric' });
+      if (!dueDate) {
+        legDisplay.textContent = 'Välj injektionsdagar';
+        legDisplay.className = 'next-leg';
+        dateDisplay.textContent = 'Öppna inställningarna och välj minst en dag.';
       } else {
-        nextDateDisplay.innerText = 'Ingen historik registrerad än.';
+        const leg = nextLeg();
+        legDisplay.textContent = leg;
+        legDisplay.className = 'next-leg ' + (leg === 'Höger ben' ? 'right' : 'left');
+        const intervalText = Number(settings.frequency) === 1 ? 'varje vecka' : 'varannan vecka';
+        dateDisplay.textContent = `Nästa tillfälle: ${formatDate(dueDate)} · ${intervalText}`;
       }
 
-      // Fyll historik-listan
-      historyList.innerHTML = '';
+      list.replaceChildren();
       if (history.length === 0) {
-        historyList.innerHTML = '<li style="color: #777; text-align: center; padding: 12px;">Inga sprutor loggade ännu.</li>';
+        const li = document.createElement('li');
+        li.style.cssText = 'color: #777; justify-content: center; padding: 12px;';
+        li.textContent = 'Inga sprutor loggade ännu.';
+        list.appendChild(li);
       } else {
-        history.forEach((item) => {
+        history.forEach(item => {
           const li = document.createElement('li');
-          li.innerHTML = `<span><strong>${item.leg}</strong></span> <span style="color: #aaa;">${item.dateStr}</span>`;
-          historyList.appendChild(li);
+          const leg = document.createElement('strong');
+          leg.textContent = item.leg || 'Spruta';
+          const date = document.createElement('span');
+          date.className = 'history-date';
+          date.textContent = item.dateStr || '';
+          li.append(leg, date);
+          list.appendChild(li);
         });
       }
     }
 
     function logInjection() {
-      let nextLeg = 'Höger ben';
-      if (history.length > 0) {
-        nextLeg = (history[0].leg === 'Höger ben') ? 'Vänster ben' : 'Höger ben';
+      const leg = nextLeg();
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('sv-SE', {
+        year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+      });
+      history.unshift({ leg, dateStr, dateObj: now.toISOString() });
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+      updateUI();
+    }
+
+    function saveSettings(event) {
+      event.preventDefault();
+      const selectedDays = Array.from(document.querySelectorAll('input[name="days"]:checked'))
+        .map(input => Number(input.value));
+      if (selectedDays.length === 0) {
+        document.getElementById('notificationStatus').textContent = 'Välj minst en veckodag.';
+        return;
       }
 
-      const now = new Date();
-      const dateStr = now.toLocaleDateString('sv-SE', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-
-      const entry = {
-        leg: nextLeg,
-        dateStr: dateStr,
-        dateObj: now.toISOString()
+      settings = {
+        frequency: Number(document.getElementById('frequency').value),
+        days: selectedDays,
+        time: document.getElementById('reminderTime').value || '09:00',
+        // När schemat ändras börjar varannan-vecka-rytmen från innevarande vecka.
+        anchorDate: dateKey(new Date())
       };
-
-      history.unshift(entry);
-      localStorage.setItem('injection_history', JSON.stringify(history));
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+      document.getElementById('notificationStatus').textContent = 'Inställningarna har sparats.';
       updateUI();
+      checkReminder();
+    }
+
+    async function enableNotifications() {
+      const status = document.getElementById('notificationStatus');
+      if (!('Notification' in window)) {
+        status.textContent = 'Den här webbläsaren stöder inte notiser.';
+        return;
+      }
+      if (!window.isSecureContext) {
+        status.textContent = 'Notiser kräver en säker anslutning (HTTPS).';
+        return;
+      }
+      try {
+        const permission = await Notification.requestPermission();
+        if (permission === 'granted') {
+          status.textContent = 'Notiser är aktiverade. Påminnelser visas när appen är öppen.';
+          checkReminder();
+        } else if (permission === 'denied') {
+          status.textContent = 'Notiser nekades. Ändra behörigheten i webbläsarens inställningar.';
+        } else {
+          status.textContent = 'Notiser aktiverades inte.';
+        }
+      } catch (_) {
+        status.textContent = 'Det gick inte att aktivera notiser i den här webbläsaren.';
+      }
+      updateNotificationButton();
+    }
+
+    function updateNotificationButton() {
+      const button = document.getElementById('notificationButton');
+      if (!('Notification' in window)) {
+        button.textContent = 'Notiser stöds inte här';
+        button.disabled = true;
+      } else if (Notification.permission === 'granted') {
+        button.textContent = 'Notiser aktiverade';
+        button.disabled = true;
+      } else if (Notification.permission === 'denied') {
+        button.textContent = 'Notiser blockerade i webbläsaren';
+        button.disabled = true;
+      }
+    }
+
+    function checkReminder() {
+      if (!('Notification' in window) || Notification.permission !== 'granted') return;
+      const dueDate = getNextDueDate();
+      if (!dueDate || dateKey(dueDate) !== dateKey(new Date())) return;
+
+      const [hours, minutes] = settings.time.split(':').map(Number);
+      const dueTime = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate(), hours, minutes);
+      const now = new Date();
+      if (now < dueTime) return;
+
+      const reminderKey = `injection_reminder_shown_${dateKey(dueDate)}_${settings.time}`;
+      if (localStorage.getItem(reminderKey)) return;
+      localStorage.setItem(reminderKey, 'true');
+      try {
+        const notification = new Notification('Dags för din spruta', {
+          body: `Planerat injektionsställe: ${nextLeg()}. Öppna Sprutkoll för att registrera den.`,
+          tag: reminderKey
+        });
+        notification.onclick = () => window.focus();
+      } catch (_) {
+        // Webbläsaren kan blockera notiser trots att behörighet har beviljats.
+      }
     }
 
     function clearHistory() {
       if (confirm('Vill du rensa all historik?')) {
         history = [];
-        localStorage.removeItem('injection_history');
+        localStorage.removeItem(HISTORY_KEY);
         updateUI();
       }
     }
 
+    document.getElementById('settingsForm').addEventListener('submit', saveSettings);
+    populateSettings();
     updateUI();
+    updateNotificationButton();
+    if ('Notification' in window && Notification.permission === 'granted') {
+      document.getElementById('notificationStatus').textContent = 'Notiser är aktiverade. Påminnelser visas när appen är öppen.';
+    }
+    checkReminder();
+    // Webbläsarnotiser kan bara kontrolleras medan sidan körs; se informationen i inställningarna.
+    window.setInterval(checkReminder, 30000);
   </script>
 </body>
 </html>
