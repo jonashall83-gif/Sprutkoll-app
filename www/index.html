@@ -103,6 +103,12 @@
     .weekday-option input { accent-color: var(--accent); margin: 0; }
     .help-text, .status-text { color: var(--subtext); font-size: 13px; line-height: 1.45; }
     .status-text { min-height: 18px; margin: 10px 0 0; }
+    .reminder-preview {
+      color: #c5dafa;
+      font-size: 14px;
+      font-weight: 600;
+      margin: -4px 0 14px;
+    }
     ul.history-list {
       list-style: none;
       padding: 0;
@@ -133,6 +139,7 @@
       <div style="font-size: 13px; color: var(--subtext);">Nästa injektionsställe:</div>
       <div id="nextLegDisplay" class="next-leg">Laddar...</div>
       <div id="nextDateDisplay" style="font-size: 14px; color: var(--subtext); margin-bottom: 12px;"></div>
+      <div id="nextReminderDisplay" class="reminder-preview" aria-live="polite"></div>
       <button class="action-btn" type="button" onclick="logInjection()">Registrera utförd spruta idag</button>
       <div id="syncStatus" class="sync-status">Laddar...</div>
     </section>
@@ -285,6 +292,7 @@
     function updateUI() {
       const legDisplay = document.getElementById('nextLegDisplay');
       const dateDisplay = document.getElementById('nextDateDisplay');
+      const reminderDisplay = document.getElementById('nextReminderDisplay');
       const list = document.getElementById('historyList');
       const dueDate = getNextDueDates(1)[0];
 
@@ -292,12 +300,14 @@
         legDisplay.textContent = 'Välj injektionsdagar';
         legDisplay.className = 'next-leg';
         dateDisplay.textContent = 'Öppna inställningarna och välj minst en dag.';
+        reminderDisplay.textContent = '';
       } else {
         const leg = nextLeg();
         legDisplay.textContent = leg;
         legDisplay.className = 'next-leg ' + (leg === 'Höger ben' ? 'right' : 'left');
         const intervalText = Number(settings.frequency) === 1 ? 'varje vecka' : 'varannan vecka';
         dateDisplay.textContent = `Nästa tillfälle: ${formatDate(dueDate)} · ${intervalText}`;
+        reminderDisplay.textContent = `Nästa notis: ${formatDate(dueDate)} kl. ${settings.time}`;
       }
 
       list.replaceChildren();
